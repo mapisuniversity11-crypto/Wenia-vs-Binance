@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wenia Intelligence | Official Dashboard</title>
+    
+    <!-- CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400..900;1,400..900&family=Outfit:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #000000;
+            --primary-neon: #00f2ff;
+            --btn-blue: #0b4f8a;
+            --text-main: #ffffff;
+            --glass: blur(30px);
+            --wenia-neon: #00a2ff;
+            --binance-neon: #ff4d4d;
+            --card-bg: rgba(13, 14, 24, 0.6);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            width: 100vw; height: 100vh;
+        }
+
+        #root { width: 100%; height: 100%; position: relative; }
+
+        .webgl-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 2s ease;
+        }
+        .canvas-visible { opacity: 1; }
+
+        /* Splash Sequence */
+        .splash-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 1000;
+            background: #000000;
+            cursor: pointer;
+            transition: background 2s ease, opacity 1.5s ease;
+        }
+        .splash-screen.contemplation { background: transparent; }
+        .splash-screen.hidden { opacity: 0; pointer-events: none; }
+
+        .main-title {
+            font-family: 'Bodoni Moda', serif;
+            font-size: clamp(1.5rem, 4vw, 3.5rem);
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 12px;
+            font-weight: 500;
+            text-shadow: 0 0 30px rgba(255,255,255,0.5);
+        }
+
+        /* Dashboard Architecture */
+        .dashboard-container {
+            position: relative;
+            z-index: 100;
+            width: 100%; height: 100vh;
+            opacity: 0;
+            transition: opacity 2s ease;
+            overflow-y: auto;
+            display: none;
+        }
+        .dashboard-container.visible { opacity: 1; display: block; }
+
+        .nav-bar {
+            position: sticky;
+            top: 0;
+            width: 100%; height: 90px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex; justify-content: center; align-items: center;
+            gap: 15px;
+            z-index: 500;
+        }
+
+        .nav-link {
+            background: transparent; border: none; color: #94a3b8;
+            font-family: 'Outfit'; font-weight: 700; cursor: pointer;
+            font-size: 0.75rem; padding: 10px 18px; border-radius: 10px;
+            transition: 0.3s; display: flex; align-items: center; gap: 8px;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .nav-link.active { background: var(--btn-blue); color: white; box-shadow: 0 4px 20px rgba(0, 162, 255, 0.4); }
+
+        .main-content { max-width: 1200px; margin: 40px auto; padding: 0 20px 100px; }
+        
+        h2, h3 { font-family: 'Bodoni Moda', serif; letter-spacing: -0.5px; }
+
+        /* Glass Panel Styling */
+        .glass-panel {
+            background: var(--card-bg);
+            backdrop-filter: var(--glass);
+            border-radius: 30px;
+            padding: 45px;
+            border: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Transparent Cyberpunk Table */
+        .cyber-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+        }
+        .cyber-table th {
+            text-align: left;
+            padding: 20px;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--primary-neon);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .cyber-table td {
+            padding: 25px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.95rem;
+            color: rgba(255,255,255,0.8);
+        }
+        .cyber-table tr:hover { background: rgba(255,255,255,0.02); }
+
+        /* Simulator Styles */
+        .input-group { margin-bottom: 30px; }
+        .input-label { display: block; font-size: 0.7rem; color: var(--primary-neon); letter-spacing: 2px; margin-bottom: 15px; text-transform: uppercase; font-weight: 700; }
+        
+        .cyber-slider {
+            -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: rgba(255,255,255,0.1);
+            border-radius: 2px; outline: none; margin: 20px 0;
+        }
+        .cyber-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 20px; height: 20px; background: var(--primary-neon);
+            border-radius: 50%; cursor: pointer; box-shadow: 0 0 15px var(--primary-neon);
+        }
+
+        .holding-selector { display: flex; gap: 15px; margin-top: 10px; }
+        .holding-option {
+            flex: 1; padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.03); cursor: pointer; text-align: center;
+            transition: 0.3s; font-size: 0.9rem; font-weight: 600;
+        }
+        .holding-option.selected { 
+            border-color: var(--primary-neon); background: rgba(0, 242, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.1);
+        }
+
+        .balance-card {
+            background: rgba(255,255,255,0.02); border-radius: 25px; padding: 40px;
+            border: 1px solid rgba(255,255,255,0.05); position: relative;
+        }
+        .progress-container { width: 100%; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; margin-top: 25px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #0b4f8a, #00ff9d); transition: 1s ease-out; }
+
+        .audit-mode-btn {
+            margin-top: 20px; padding: 15px; border-radius: 12px; border: 1px solid rgba(255, 77, 77, 0.2);
+            background: rgba(255, 77, 77, 0.05); color: #ffb3b3; font-size: 0.8rem; cursor: pointer;
+            width: 100%; transition: 0.3s; text-align: center; font-weight: 700;
+        }
+        .audit-mode-btn.active { background: rgba(255, 0, 0, 0.2); border-color: #ff0000; box-shadow: 0 0 20px rgba(255,0,0,0.2); }
+
+        /* Web3 Sub-Tabs */
+        .web3-nav { display: flex; gap: 40px; margin-bottom: 40px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .web3-tab-btn {
+            background: transparent; border: none; color: rgba(255,255,255,0.4);
+            padding: 20px 0; cursor: pointer; font-family: 'Outfit'; font-weight: 700;
+            font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;
+            display: flex; align-items: center; gap: 10px; position: relative;
+            transition: 0.3s;
+        }
+        .web3-tab-btn.active { color: #fff; }
+        .web3-tab-btn.active::after {
+            content: ''; position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px;
+            background: var(--primary-neon); box-shadow: 0 0 10px var(--primary-neon);
+        }
+        .web3-tab-btn:hover { color: #fff; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- SHADER (INTACTO) ---
+        function WebGLShader({ active }) {
+            const canvasRef = useRef(null);
+            const sceneRef = useRef({ scene: null, camera: null, renderer: null, mesh: null, uniforms: null, animationId: null });
+            useEffect(() => {
+                if (!canvasRef.current) return;
+                const canvas = canvasRef.current;
+                const { current: refs } = sceneRef;
+                const vertexShader = `attribute vec3 position; void main() { gl_Position = vec4(position, 1.0); }`;
+                const fragmentShader = `
+                    precision highp float;
+                    uniform vec2 resolution;
+                    uniform float time;
+                    uniform float xScale;
+                    uniform float yScale;
+                    uniform float distortion;
+                    void main() {
+                        vec2 p = (gl_FragCoord.xy * 2.0 - resolution) / min(resolution.x, resolution.y);
+                        float d = length(p) * distortion;
+                        float rx = p.x * (1.0 + d); float gx = p.x; float bx = p.x * (1.0 - d);
+                        float r = 0.05 / abs(p.y + sin((rx + time) * xScale) * yScale);
+                        float g = 0.05 / abs(p.y + sin((gx + time) * xScale) * yScale);
+                        float b = 0.05 / abs(p.y + sin((bx + time) * xScale) * yScale);
+                        gl_FragColor = vec4(r, g, b, 1.0);
+                    }
+                `;
+                const initScene = () => {
+                    refs.scene = new THREE.Scene();
+                    refs.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+                    refs.renderer.setSize(window.innerWidth, window.innerHeight);
+                    refs.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, -1);
+                    refs.uniforms = {
+                        resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+                        time: { value: 0.0 }, xScale: { value: 1.0 }, yScale: { value: 0.5 }, distortion: { value: 0.05 },
+                    };
+                    const position = [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0];
+                    const geometry = new THREE.BufferGeometry();
+                    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(position), 3));
+                    refs.mesh = new THREE.Mesh(geometry, new THREE.RawShaderMaterial({ vertexShader, fragmentShader, uniforms: refs.uniforms, side: THREE.DoubleSide }));
+                    refs.scene.add(refs.mesh);
+                };
+                const animate = () => {
+                    if (refs.uniforms) refs.uniforms.time.value += 0.01;
+                    if (refs.renderer) refs.renderer.render(refs.scene, refs.camera);
+                    refs.animationId = requestAnimationFrame(animate);
+                };
+                initScene(); animate();
+                window.onresize = () => {
+                    refs.renderer?.setSize(window.innerWidth, window.innerHeight);
+                    refs.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
+                };
+                return () => { cancelAnimationFrame(refs.animationId); refs.renderer?.dispose(); };
+            }, []);
+            return <canvas ref={canvasRef} className={`webgl-canvas ${active ? 'canvas-visible' : ''}`} />;
+        }
+
+        const TaxSimulator = () => {
+            const [purchase, setPurchase] = useState(200000000);
+            const [sale, setSale] = useState(280000000);
+            const [years, setYears] = useState(1);
+            const [auditMode, setAuditMode] = useState(false);
+            
+            const UVT = 49799;
+
+            const calculateTax = (income) => {
+                if (income <= 0) return 0;
+                const uvts = income / UVT;
+                let taxUvt = 0;
+                if (uvts <= 1090) taxUvt = 0;
+                else if (uvts <= 1700) taxUvt = (uvts - 1090) * 0.19;
+                else if (uvts <= 4100) taxUvt = (uvts - 1700) * 0.28 + 116;
+                else if (uvts <= 8670) taxUvt = (uvts - 4100) * 0.33 + 788;
+                else if (uvts <= 18970) taxUvt = (uvts - 8670) * 0.35 + 2296;
+                else if (uvts <= 31000) taxUvt = (uvts - 18970) * 0.37 + 5901;
+                else taxUvt = (uvts - 31000) * 0.39 + 10352;
+                return taxUvt * UVT;
+            };
+
+            // Lógica de simulación (Wenia como base segura)
+            const fee = purchase * 0.01; 
+            const spread = purchase * 0.0073;
+            const grossProfit = sale - purchase - fee - spread;
+            
+            const taxBase = auditMode ? sale : Math.max(0, grossProfit);
+            const tax = years >= 2 ? taxBase * 0.15 : calculateTax(taxBase);
+            const netProfit = grossProfit - tax;
+            const roi = (netProfit / purchase) * 100;
+
+            const format = (num) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(num);
+
+            return (
+                <div style={{display:'grid', gridTemplateColumns:'1fr 0.8fr', gap:'40px'}}>
+                    {/* Left: Inputs */}
+                    <div className="glass-panel">
+                        <h2 style={{fontSize:'2.2rem', marginBottom:'40px'}}>Entradas de Inversión</h2>
+                        
+                        <div className="input-group">
+                            <label className="input-label">Capital Inicial (COP)</label>
+                            <div style={{fontSize:'1.8rem', fontWeight:800, color:'#fff', marginBottom:'10px'}}>{format(purchase)}</div>
+                            <input type="range" min="10000000" max="1000000000" step="10000000" 
+                                   className="cyber-slider" value={purchase} onChange={(e) => setPurchase(Number(e.target.value))} />
+                        </div>
+                        
+                        <div className="input-group">
+                            <label className="input-label">Valor de Venta Estimado (COP)</label>
+                            <div style={{fontSize:'1.8rem', fontWeight:800, color:'#fff', marginBottom:'10px'}}>{format(sale)}</div>
+                            <input type="range" min="10000000" max="2000000000" step="10000000" 
+                                   className="cyber-slider" value={sale} onChange={(e) => setSale(Number(e.target.value))} />
+                        </div>
+
+                        <div className="input-group">
+                            <label className="input-label">Tiempo de Holding</label>
+                            <div className="holding-selector">
+                                <div className={`holding-option ${years < 2 ? 'selected' : ''}`} onClick={() => setYears(1)}>
+                                    <span style={{marginRight:'10px'}}>{years < 2 ? '🔵' : '⚪'}</span>
+                                    &lt; 2 Años (Renta)
+                                </div>
+                                <div className={`holding-option ${years >= 2 ? 'selected' : ''}`} onClick={() => setYears(2)}>
+                                    <span style={{marginRight:'10px'}}>{years >= 2 ? '🔵' : '⚪'}</span>
+                                    ≥ 2 Años (Ganancia Oc.)
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className={`audit-mode-btn ${auditMode ? 'active' : ''}`} onClick={() => setAuditMode(!auditMode)}>
+                            {auditMode ? '⚠️ MODO AUDITORÍA ACTIVADO (RIESGO BINANCE)' : 'SIMULAR RIESGO AUDITORÍA (MODO BINANCE)'}
+                        </div>
+                    </div>
+
+                    {/* Right: Balance Card */}
+                    <div className="balance-card">
+                        <h3 style={{fontSize:'1.8rem', color:'var(--primary-neon)', marginBottom:'30px'}}>Balance post tributario</h3>
+                        
+                        <div style={{marginBottom:'30px'}}>
+                            <div style={{fontSize:'0.8rem', opacity:0.5, letterSpacing:'1px'}}>UTILIDAD NETA POST-IMPUESTOS</div>
+                            <div style={{fontSize:'3.2rem', fontWeight:800, color:'#fff', margin:'10px 0'}}>{format(netProfit)}</div>
+                            <div style={{fontSize:'1.1rem', color:'#ff4d4d', fontWeight:600}}>- {format(tax)} de Impuestos</div>
+                        </div>
+
+                        <div style={{display:'grid', gap:'20px', borderTop:'1px solid rgba(255,255,255,0.05)', paddingTop:'30px'}}>
+                            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+                                <span style={{opacity:0.5, fontSize:'0.9rem'}}>Base Gravitatoria:</span>
+                                <span style={{background:'rgba(255,255,255,0.1)', padding:'4px 12px', borderRadius:'10px', fontSize:'0.8rem'}}>
+                                    {years >= 2 ? 'Ganancia Ocasional' : 'Renta Líquida'}
+                                </span>
+                            </div>
+                            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+                                <span style={{opacity:0.5, fontSize:'0.9rem'}}>Rentabilidad Neta:</span>
+                                <span style={{color:'#00ff9d', fontWeight:800, fontSize:'1.2rem'}}>{roi.toFixed(2)} %</span>
+                            </div>
+                        </div>
+
+                        <div className="progress-container">
+                            <div className="progress-fill" style={{width: `${Math.min(100, Math.max(0, roi * 2))}%`}}></div>
+                        </div>
+                        
+                        <div style={{marginTop:'30px', fontSize:'0.7rem', opacity:0.4, lineHeight:1.5}}>
+                            * Simulación basada en UVT 2025 ($49,799). <br/>
+                            * Incluye comisiones y spread analizados en Fase 2.
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Web3SubTabs = () => {
+            const [activeSub, setActiveSub] = useState('DOCS');
+
+            const content = {
+                'DOCS': {
+                    title: 'Documentación Técnica: COPWToken.sol',
+                    desc: (
+                        <div style={{fontSize: '0.95rem', lineHeight: 1.6}}>
+                            <p style={{marginBottom: '20px', opacity: 0.8}}>Este documento explica detalladamente el funcionamiento y los objetivos del contrato inteligente desarrollado para simular la stablecoin COPW de Wenia en el ecosistema blockchain.</p>
+                            
+                            <div style={{display:'grid', gap:'25px'}}>
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>1. Objetivo del Contrato</h4>
+                                    <p style={{opacity:0.6}}>El objetivo primordial de <strong>COPWToken.sol</strong> es actuar como un puente programable entre el sistema financiero tradicional (Bancolombia) y la red Polygon. El contrato permite representar digitalmente pesos colombianos de forma que cada token en circulación esté respaldado por un depósito real en la cuenta del PSAV.</p>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>2. Anatomía del Código</h4>
+                                    <p style={{opacity:0.6, marginBottom:'15px'}}>El contrato utiliza el estándar <strong>ERC-20</strong> de la industria, garantizando compatibilidad con billeteras como MetaMask e intercambios descentralizados.</p>
+                                    
+                                    <div style={{paddingLeft:'15px', borderLeft:'2px solid var(--primary-neon)'}}>
+                                        <div style={{marginBottom:'10px'}}><strong>2.1. Herencia:</strong> ERC20, ERC20Burnable, Ownable.</div>
+                                        <div style={{marginBottom:'10px'}}><strong>2.2. Variables y constructor:</strong></div>
+                                        <code style={{display:'block', background:'rgba(0,0,0,0.3)', padding:'10px', borderRadius:'5px', fontSize:'0.8rem', marginBottom:'10px'}}>
+                                            constructor(address initialOwner) ERC20("Wenia COP", "COPW") Ownable(initialOwner) {}
+                                        </code>
+                                    </div>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>2.3. Funciones Principales</h4>
+                                    <div style={{display:'grid', gap:'15px'}}>
+                                        <div style={{background:'rgba(255,255,255,0.02)', padding:'15px', borderRadius:'10px'}}>
+                                            <strong style={{color:'var(--primary-neon)'}}>mint(address to, uint256 amount, string memory reference)</strong>
+                                            <p style={{margin:'5px 0 0 0', opacity:0.6, fontSize:'0.85rem'}}>Acuñación de nuevos tokens. Solo Wenia puede ejecutarla tras confirmar el depósito bancario. El parámetro <em>reference</em> asegura la trazabilidad.</p>
+                                        </div>
+                                        <div style={{background:'rgba(255,255,255,0.02)', padding:'15px', borderRadius:'10px'}}>
+                                            <strong style={{color:'var(--primary-neon)'}}>withdrawToBank(uint256 amount, string memory bankAccount)</strong>
+                                            <p style={{margin:'5px 0 0 0', opacity:0.6, fontSize:'0.85rem'}}>Retiro a cuenta bancaria. Los tokens se destruyen (_burn) permanentemente para mantener el respaldo 1:1 con las reservas.</p>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>2.4. Eventos de Rastreo</h4>
+                                    <ul style={{opacity:0.6, fontSize:'0.85rem'}}>
+                                        <li><strong>DepositProcessed:</strong> Informa la entrada de liquidez fiat.</li>
+                                        <li><strong>WithdrawalProcessed:</strong> Alerta al departamento de pagos para la transferencia bancaria.</li>
+                                    </ul>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>3. Seguridad y Diseño Profesional</h4>
+                                    <div style={{display:'grid', gap:'15px', opacity:0.7, fontSize:'0.9rem'}}>
+                                        <div><strong>• Control de Acceso:</strong> La exclusividad del <em>mint</em> evita que usuarios malintencionados creen dinero de la nada (inflación no respaldada).</div>
+                                        <div><strong>• Cumplimiento de estándares:</strong> Al usar <strong>OpenZeppelin</strong>, el código hereda miles de horas de auditorías de seguridad, minimizando riesgos de exploits comunes.</div>
+                                        <div><strong>• Decimales (18):</strong> Se mantiene el estándar de la industria para permitir micro-transacciones precisas (fracciones de peso).</div>
+                                    </div>
+                                </section>
+
+                                <div style={{padding:'20px', background:'rgba(0, 242, 255, 0.05)', borderRadius:'15px', border:'1px solid rgba(0, 242, 255, 0.2)', fontSize:'0.85rem'}}>
+                                    <strong style={{color:'var(--primary-neon)'}}>[!TIP]</strong> En un entorno de producción, el "Owner" de este contrato suele ser una billetera <strong>Multi-Sig</strong> (como Gnosis Safe) o una <strong>DAO</strong>, asegurando que ninguna persona individual pueda emitir tokens unilateralmente sin supervisión institucional.
+                                </div>
+                            </div>
+                        </div>
+                    )
+                },
+                'TAX': {
+                    title: 'Protocolo de Provisión Tributaria: TaxEscrow.sol (V2.1)',
+                    desc: (
+                        <div style={{fontSize: '0.95rem', lineHeight: 1.6}}>
+                            <p style={{marginBottom: '20px', opacity: 0.8}}>El contrato <strong>TaxEscrow.sol</strong> es una pieza fundamental de la arquitectura de cumplimiento de Wenia. Su función principal es actuar como un mediador algorítmico que garantiza que el usuario siempre tenga liquidez para cubrir sus obligaciones con la DIAN.</p>
+                            
+                            <div style={{display:'grid', gap:'30px'}}>
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>1. Algoritmo de Cálculo de Base Gravable</h4>
+                                    <p style={{opacity:0.6, marginBottom:'10px'}}>El contrato implementa una función interna denominada <code>_calculateHoldAmount()</code>. Esta lógica no es estática; consulta el historial de transacciones del usuario dentro del ecosistema para determinar el costo fiscal de adquisición de forma inmutable. Al momento de la venta, el contrato calcula la utilidad neta y aplica la tarifa correspondiente de forma inmediata.</p>
+                                    <div style={{padding:'15px', background:'rgba(0,0,0,0.3)', borderRadius:'10px', fontSize:'0.85rem', color:'var(--primary-neon)', borderLeft:'3px solid var(--primary-neon)'}}>
+                                        <em>Lógica de Provisión:</em> If (Profit &gt; ExemptionThreshold) &#123; Hold = Profit * TaxRate; &#125;
+                                    </div>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>2. Integración de Oráculos de UVT (Real-Time)</h4>
+                                    <p style={{opacity:0.6}}>Para evitar la obsolescencia del código, el contrato hereda de <code>ChainlinkClient</code>. Esto le permite realizar llamadas externas a un adaptador de la DIAN para actualizar el valor de la <strong>Unidad de Valor Tributario (UVT)</strong> cada 1 de enero. Esto asegura que los cálculos de topes de retención sean exactos sin intervención manual de Wenia.</p>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>3. Estados de Custodia y Liberación</h4>
+                                    <p style={{opacity:0.6, marginBottom:'15px'}}>Los fondos retenidos entran en un estado de <strong>LockedEscrow</strong>. Este estado solo puede ser alterado bajo tres condiciones:</p>
+                                    <ul style={{opacity:0.6, fontSize:'0.85rem', display:'grid', gap:'10px'}}>
+                                        <li><strong>(A) Pago Directo:</strong> El usuario autoriza el envío de los COPW directamente a la cuenta de la Tesorería Nacional.</li>
+                                        <li><strong>(B) Compensación de Pérdidas:</strong> Si el usuario registra pérdidas en transacciones posteriores, el contrato libera proporcionalmente los fondos retenidos para ajustar la base gravable real.</li>
+                                        <li><strong>(C) Auditoría Exitosa:</strong> Si el usuario demuestra el pago por otros medios, Wenia (como oráculo de cumplimiento) libera el candado mediante una firma Multi-Sig.</li>
+                                    </ul>
+                                </section>
+
+                                <div style={{padding:'20px', background:'rgba(255, 77, 77, 0.05)', borderRadius:'15px', border:'1px solid rgba(255, 77, 77, 0.2)', fontSize:'0.85rem'}}>
+                                    <strong style={{color:'var(--binance-neon)'}}>Seguridad:</strong> El contrato utiliza el patrón <code>ReentrancyGuard</code> de OpenZeppelin para evitar que ataques de reentrada puedan vaciar la bóveda de impuestos durante el proceso de liberación.
+                                </div>
+                            </div>
+                        </div>
+                    )
+                },
+                'PAYROLL': {
+                    title: 'Gestión Operativa Institucional: PayrollManager.sol',
+                    desc: (
+                        <div style={{fontSize: '0.95rem', lineHeight: 1.6}}>
+                            <p style={{marginBottom: '20px', opacity: 0.8}}><strong>PayrollManager.sol</strong> es el motor de dispersión de liquidez de Wenia, diseñado para empresas que buscan una eficiencia operativa del 100% en sus procesos de recursos humanos.</p>
+                            
+                            <div style={{display:'grid', gap:'30px'}}>
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>1. Arquitectura de Streaming (Constant Flow)</h4>
+                                    <p style={{opacity:0.6, marginBottom:'10px'}}>A diferencia del modelo de "pago por bloques" (mensual), este contrato permite el <strong>Streaming de Salario</strong>. Utiliza la fórmula:</p>
+                                    <div style={{padding:'15px', background:'rgba(0,0,0,0.3)', borderRadius:'10px', fontSize:'0.85rem', color:'var(--primary-neon)', textAlign:'center', fontFamily:'JetBrains Mono'}}>
+                                        claimableAmount = (timeDelta * ratePerSecond)
+                                    </div>
+                                    <p style={{opacity:0.6, marginTop:'10px'}}>El contrato registra el <code>lastClaimTimestamp</code> para cada empleado, permitiendo retiros de COPW en tiempo real sin necesidad de esperar a que termine el ciclo de nómina tradicional.</p>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>2. Dispersión Inteligente de Prestaciones Sociales</h4>
+                                    <p style={{opacity:0.6}}>En cada ejecución de nómina, el contrato fragmenta el pago en sub-canales automatizados. De forma paramétrica, el <code>PayrollManager</code> desvía los porcentajes legales a las direcciones (wallets) de las EPS, ARL y Fondos de Pensiones seleccionados por el trabajador.</p>
+                                    <ul style={{opacity:0.6, fontSize:'0.85rem', marginTop:'10px'}}>
+                                        <li><strong>Seguridad Social:</strong> Descuento automático del 4% (Salud) y 4% (Pensión).</li>
+                                        <li><strong>Cargas Patronales:</strong> El contrato provisiona automáticamente las primas y cesantías en un smart contract de ahorro programado.</li>
+                                    </ul>
+                                </section>
+
+                                <section>
+                                    <h4 style={{color:'#fff', marginBottom:'10px'}}>3. Transparencia y Auditoría Laboral Inmutable</h4>
+                                    <p style={{opacity:0.6}}>Cada pago genera un evento <code>SalaryPaid</code> indexado en la blockchain de Polygon. Esto sirve como prueba jurídica irrefutable en casos de disputas laborales, ya que el registro muestra la fecha, hora, monto y dirección exacta del receptor, eliminando la necesidad de extractos bancarios físicos para auditorías de la UGPP.</p>
+                                </section>
+
+                                <div style={{padding:'20px', background:'rgba(0, 242, 255, 0.05)', borderRadius:'15px', border:'1px solid rgba(0, 242, 255, 0.2)', fontSize:'0.85rem'}}>
+                                    <strong style={{color:'var(--primary-neon)'}}>Privacidad (Zero-Knowledge):</strong> Aunque el contrato es auditable, Wenia implementa <strong>Hashed Identities</strong> para asegurar que los salarios individuales no sean visibles para el público general, manteniendo la confidencialidad corporativa mientras se cumple con la transparencia estatal.
+                                </div>
+                            </div>
+                        </div>
+                    )
+                }
+            };
+
+            return (
+                <div>
+                    <div className="web3-nav">
+                        <button className={`web3-tab-btn ${activeSub === 'DOCS' ? 'active' : ''}`} onClick={() => setActiveSub('DOCS')}>
+                            <span>💎</span> DOCUMENTACIÓN TÉCNICA
+                        </button>
+                        <button className={`web3-tab-btn ${activeSub === 'TAX' ? 'active' : ''}`} onClick={() => setActiveSub('TAX')}>
+                            <span>🔒</span> DEPÓSITO EN GARANTÍA DE IMPUESTOS
+                        </button>
+                        <button className={`web3-tab-btn ${activeSub === 'PAYROLL' ? 'active' : ''}`} onClick={() => setActiveSub('PAYROLL')}>
+                            <span>💼</span> NÓMINA COPW
+                        </button>
+                    </div>
+
+                    <div style={{animation: 'fadeIn 0.5s ease', minHeight: '200px'}}>
+                        <h3 style={{fontSize: '1.8rem', marginBottom: '20px', color: 'var(--primary-neon)'}}>
+                            {content[activeSub].title}
+                        </h3>
+                        <div style={{color: 'rgba(255,255,255,0.7)'}}>
+                            {typeof content[activeSub].desc === 'string' ? <p style={{fontSize: '1.1rem', lineHeight: 1.8}}>{content[activeSub].desc}</p> : content[activeSub].desc}
+                        </div>
+                        
+                        <div style={{marginTop: '40px', padding: '30px', background: 'rgba(255,255,255,0.02)', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                            <div style={{fontSize: '0.7rem', opacity: 0.4, letterSpacing: '2px', marginBottom: '15px'}}>ESTADO DEL CONTRATO</div>
+                            <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                <div style={{width: '10px', height: '100%', minHeight: '40px', background: 'var(--primary-neon)', borderRadius: '5px'}}></div>
+                                <div>
+                                    <div style={{fontWeight: 700}}>DEPLEGADO EN POLYGON MAINNET</div>
+                                    <div style={{fontSize: '0.8rem', opacity: 0.5, fontFamily: 'JetBrains Mono'}}>0x71C9...6799 (v1.0.4)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const MainApp = () => {
+            const [sequence, setSequence] = useState(0); 
+            const [tab, setTab] = useState('KPI');
+
+            const startSequence = () => {
+                setSequence(1);
+                setTimeout(() => setSequence(2), 10000);
+            };
+
+            return (
+                <div style={{width:'100%', height:'100%'}}>
+                    <WebGLShader active={sequence >= 1} />
+                    
+                    <div className={`splash-screen ${sequence === 1 ? 'contemplation' : ''} ${sequence === 2 ? 'hidden' : ''}`} 
+                         onClick={sequence === 0 ? startSequence : null}>
+                        <h1 className="main-title" style={{opacity: sequence === 2 ? 0 : 1}}>WENIA VS BINANCE</h1>
+                        {sequence === 0 && <p className="click-prompt">ACCEDER AL ENTORNO</p>}
+                    </div>
+
+                    <div className={`dashboard-container ${sequence === 2 ? 'visible' : ''}`}>
+                        <header className="nav-bar">
+                            <button className={`nav-link ${tab === 'KPI' ? 'active' : ''}`} onClick={() => setTab('KPI')}>💎 DASHBOARD KPI</button>
+                            <button className={`nav-link ${tab === 'MARKET' ? 'active' : ''}`} onClick={() => setTab('MARKET')}>📊 ANÁLISIS DE MERCADO</button>
+                            <button className={`nav-link ${tab === 'TAX' ? 'active' : ''}`} onClick={() => setTab('TAX')}>💸 SIMULADOR TRIBUTARIO</button>
+                            <button className={`nav-link ${tab === 'WEB3' ? 'active' : ''}`} onClick={() => setTab('WEB3')}>⛓️ ECOSISTEMA WEB3</button>
+                            <button className={`nav-link ${tab === 'LEGAL' ? 'active' : ''}`} onClick={() => setTab('LEGAL')}>⚖️ LEGAL & FAQ</button>
+                        </header>
+
+                        <main className="main-content">
+                            {tab === 'KPI' && (
+                                <div style={{animation: 'fadeIn 0.6s ease'}}>
+                                    <div className="glass-panel">
+                                        <h2 style={{fontSize:'3rem', color:'#fff', marginBottom:'5px'}}>Panel de control de inteligencia de red</h2>
+                                        <p style={{fontSize:'1.1rem', opacity:0.5, marginBottom:'40px'}}>Métricas críticas de cumplimiento y modelo de costes</p>
+                                        
+                                        <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))', gap:'20px', marginBottom:'40px'}}>
+                                            <div style={{background:'rgba(255,255,255,0.03)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                <span style={{fontSize:'0.65rem', opacity:0.5, letterSpacing:'2px'}}>PROMEDIO DE PROPAGACIÓN</span>
+                                                <div style={{fontSize:'2.8rem', fontWeight:800}}>0,73%</div>
+                                            </div>
+                                            <div style={{background:'rgba(255,255,255,0.03)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                <span style={{fontSize:'0.65rem', opacity:0.5, letterSpacing:'2px'}}>CUMPLIMIENTO DIAN</span>
+                                                <div style={{fontSize:'2.8rem', fontWeight:800, color:'#00ff9d'}}>100%</div>
+                                            </div>
+                                            <div style={{background:'rgba(255,255,255,0.03)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                <span style={{fontSize:'0.65rem', opacity:0.5, letterSpacing:'2px'}}>RIESGO DE MULTA</span>
+                                                <div style={{fontSize:'2.8rem', fontWeight:800, color:'#00ff9d'}}>0%</div>
+                                            </div>
+                                            <div style={{background:'rgba(255,255,255,0.03)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                <span style={{fontSize:'0.65rem', opacity:0.5, letterSpacing:'2px'}}>COSTO ADQU (WENIA)</span>
+                                                <div style={{fontSize:'1.8rem', fontWeight:800}}>294M USD</div>
+                                            </div>
+                                        </div>
+
+                                        {/* ANÁLISIS DE RIESGO SECTION */}
+                                        <h3 style={{fontSize:'1.8rem', color:'#fff', marginBottom:'25px'}}>Análisis de Riesgo</h3>
+                                        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'25px', marginBottom:'40px'}}>
+                                            <div style={{background:'rgba(0, 162, 255, 0.05)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(0, 162, 255, 0.2)'}}>
+                                                <h4 style={{color:'var(--wenia-neon)', margin:'0 0 15px 0'}}>Wenia (Regulada)</h4>
+                                                <ul style={{margin:0, padding:'0 0 0 20px', fontSize:'0.9rem', opacity:0.8, lineHeight:1.8}}>
+                                                    <li>Soporte Bancolombia</li>
+                                                    <li>Certificación Fiscal Automática</li>
+                                                    <li>Protocolo Polygon</li>
+                                                </ul>
+                                            </div>
+                                            <div style={{background:'rgba(255, 77, 77, 0.05)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(255, 77, 77, 0.2)'}}>
+                                                <h4 style={{color:'var(--binance-neon)', margin:'0 0 15px 0'}}>Binance (Zona Gris)</h4>
+                                                <ul style={{margin:0, padding:'0 0 0 20px', fontSize:'0.9rem', opacity:0.8, lineHeight:1.8}}>
+                                                    <li>Sin registro PSAV oficial</li>
+                                                    <li>Dificultad en probar Costo Fiscal</li>
+                                                    <li>Riesgo de Sanción Cambiaria</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+
+                                        {/* CONCLUSIÓN EJECUTIVA */}
+                                        <div style={{padding:'35px', background:'rgba(255,255,255,0.02)', borderRadius:'25px', borderLeft:'5px solid var(--primary-neon)'}}>
+                                            <h3 style={{fontSize:'1.3rem', color: 'var(--primary-neon)', marginBottom:'15px'}}>La Conclusión Ejecutiva</h3>
+                                            <p style={{fontSize:'1.4rem', fontWeight:700, marginBottom:'15px', fontStyle:'italic'}}>"En el mercado colombiano, lo barato sale caro."</p>
+                                            <p style={{lineHeight:1.8, opacity:0.7, fontSize:'1.05rem'}}>
+                                                Binance ofrece spreads competitivos, pero la <strong style={{color:'#fff'}}>Resolución 000240/2025</strong> de la DIAN hace que la falta de certificación fiscal de Binance P2P incrementa la carga tributaria real en un promedio del <strong style={{color:'#fff'}}>15% adicional</strong> sobre el capital final.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Governance Section */}
+                                    <div className="glass-panel" style={{marginTop:'30px', border:'1px solid rgba(0, 242, 255, 0.1)'}}>
+                                        <h3 style={{fontSize:'1.3rem', color: 'var(--primary-neon)', marginBottom:'30px'}}>Gobernanza y Respaldo Institucional</h3>
+                                        <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))', gap:'30px'}}>
+                                            <div><div style={{fontSize:'0.6rem', opacity:0.5, letterSpacing:'2px'}}>VIGILANCIA</div><div style={{fontWeight:700}}>SFC (Sandbox)</div></div>
+                                            <div><div style={{fontSize:'0.6rem', opacity:0.5, letterSpacing:'2px'}}>RESPALDO</div><div style={{fontWeight:700}}>Bancolombia</div></div>
+                                            <div><div style={{fontSize:'0.6rem', opacity:0.5, letterSpacing:'2px'}}>CERTIFICACIÓN</div><div style={{fontWeight:700}}>Registro PSAV</div></div>
+                                        </div>
+                                    </div>
+
+                                    {/* Call to Action: Deep Dive */}
+                                    <div style={{marginTop: '40px', textAlign: 'center'}}>
+                                        <button className="nav-link" 
+                                                style={{padding: '20px 50px', fontSize: '1.2rem', borderRadius: '50px', background: 'linear-gradient(90deg, var(--primary-neon), #00a2ff)', color: '#000', fontWeight: 800, border: 'none', cursor: 'pointer', boxShadow: '0 0 30px rgba(0, 242, 255, 0.3)'}}
+                                                onClick={() => setTab('DEEPDIVE')}>
+                                            📡 EXPLORAR WENIA DEEP DIVE
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === 'DEEPDIVE' && (
+                                <div style={{animation: 'fadeIn 0.6s ease'}}>
+                                    <div className="glass-panel" style={{padding: '60px'}}>
+                                        <div style={{marginBottom: '40px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '20px'}}>
+                                            <h1 style={{fontSize: '3rem', fontWeight: 800, color: '#fff'}}>Wenia: Análisis Profundo</h1>
+                                            <p style={{fontSize: '1.2rem', color: 'var(--wenia-neon)', fontWeight: 600}}>Ecosistema Cripto de Grupo Bancolombia</p>
+                                        </div>
+
+                                        <div style={{maxWidth: '900px', margin: '0 auto'}}>
+                                            <p style={{fontSize: '1.2rem', opacity: 0.8, lineHeight: 1.8, marginBottom: '40px'}}>
+                                                Wenia nació en mayo de 2024 como la respuesta estratégica de <strong>Grupo Bancolombia</strong> al creciente mercado de activos digitales en Colombia. Se posiciona no solo como un exchange, sino como el primer ecosistema cripto regulado y respaldado por una infraestructura financiera tradicional de peso en el país.
+                                            </p>
+
+                                            <section style={{background: 'rgba(0, 242, 255, 0.03)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(0, 242, 255, 0.1)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>🎯</span> 1. Misión y Propuesta de Valor
+                                                </h2>
+                                                <p style={{fontSize: '1.2rem', opacity: 0.9, lineHeight: 1.8, marginBottom: '25px'}}>
+                                                    La misión de Wenia es <strong>"conectar a las personas con las oportunidades del mundo cripto de manera sencilla, confiable y segura"</strong>.
+                                                </p>
+                                                <div style={{padding: '25px', background: 'rgba(255,255,255,0.02)', borderRadius: '20px', borderLeft: '5px solid var(--primary-neon)'}}>
+                                                    <p style={{margin: 0, fontSize: '1.1rem', lineHeight: 1.7, opacity: 0.8}}>
+                                                        Su gran diferenciador es la <strong>confianza</strong>: mientras que otras plataformas operan desde jurisdicciones internacionales sin supervisión local, Wenia está diseñada bajo los estándares de cumplimiento exigidos en Colombia y Bermuda.
+                                                    </p>
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'rgba(255,255,255,0.02)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.05)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>📦</span> 2. Productos y Servicios
+                                                </h2>
+                                                <p style={{fontSize: '1.1rem', opacity: 0.7, marginBottom: '30px'}}>
+                                                    Wenia ofrece un modelo de <strong>"One-Stop Shop"</strong> para usuarios minoristas:
+                                                </p>
+
+                                                <div style={{display: 'grid', gap: '20px'}}>
+                                                    <div style={{background: 'rgba(0, 242, 255, 0.03)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(0, 242, 255, 0.1)'}}>
+                                                        <strong style={{fontSize: '1.3rem', color: 'var(--wenia-neon)', display: 'block', marginBottom: '10px'}}>COPW (Wenia COP)</strong>
+                                                        <p style={{margin: 0, opacity: 0.8, lineHeight: 1.6}}>Su producto estrella. Una stablecoin atada 1:1 al peso colombiano. Permite a los usuarios entrar al mundo cripto desde pesos sin la volatilidad inmediata de BTC.</p>
+                                                    </div>
+
+                                                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px'}}>
+                                                        <div style={{background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                            <strong style={{color: '#fff', display: 'block', marginBottom: '10px'}}>Activos Soporte</strong>
+                                                            <p style={{margin: 0, fontSize: '0.95rem', opacity: 0.6}}>BTC (Bitcoin), ETH (Ethereum), USDC (USD Coin), MATIC (Polygon), y SOL (Solana).</p>
+                                                        </div>
+                                                        <div style={{background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                            <strong style={{color: '#fff', display: 'block', marginBottom: '10px'}}>Conversión Directa</strong>
+                                                            <p style={{margin: 0, fontSize: '0.95rem', opacity: 0.6}}>Intercambio entre pesos (COPW) y criptoactivos en segundos.</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px'}}>
+                                                        <div style={{background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                            <strong style={{color: '#fff', display: 'block', marginBottom: '10px'}}>Billetera Digital</strong>
+                                                            <p style={{margin: 0, fontSize: '0.95rem', opacity: 0.6}}>Custodia institucional de activos de alta seguridad.</p>
+                                                        </div>
+                                                        <div style={{background: 'rgba(255,255,255,0.02)', padding: '20px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                            <strong style={{color: '#fff', display: 'block', marginBottom: '10px'}}>Envío/Recepción</strong>
+                                                            <p style={{margin: 0, fontSize: '0.95rem', opacity: 0.6}}>Transferencias entre usuarios Wenia y hacia billeteras externas (sujeto a validación).</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'rgba(255,255,255,0.02)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.05)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>⚙️</span> 3. Infraestructura Tecnológica
+                                                </h2>
+                                                <p style={{fontSize: '1.1rem', opacity: 0.7, marginBottom: '30px'}}>
+                                                    A diferencia de intercambios "amateurs", Wenia utiliza socios de clase mundial:
+                                                </p>
+
+                                                <div style={{display: 'grid', gap: '15px'}}>
+                                                    <div style={{display: 'flex', alignItems: 'center', gap: '20px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '15px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                        <div style={{fontSize: '1.5rem', background: 'rgba(0, 242, 255, 0.1)', padding: '10px', borderRadius: '10px', color: 'var(--primary-neon)'}}>🚀</div>
+                                                        <div>
+                                                            <strong style={{color: '#fff', fontSize: '1.1rem'}}>AlphaPoint</strong>
+                                                            <p style={{margin: '5px 0 0 0', fontSize: '0.9rem', opacity: 0.6}}>Proveedor de la tecnología de intercambio (motor de intercambio de alta velocidad).</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div style={{display: 'flex', alignItems: 'center', gap: '20px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '15px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                        <div style={{fontSize: '1.5rem', background: 'rgba(0, 242, 255, 0.1)', padding: '10px', borderRadius: '10px', color: 'var(--primary-neon)'}}>🛡️</div>
+                                                        <div>
+                                                            <strong style={{color: '#fff', fontSize: '1.1rem'}}>Fireblocks</strong>
+                                                            <p style={{margin: '5px 0 0 0', fontSize: '0.9rem', opacity: 0.6}}>Líder mundial en custodia de activos digitales (seguridad MPC / Multi-Party Computation).</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div style={{display: 'flex', alignItems: 'center', gap: '20px', padding: '20px', background: 'rgba(255,255,255,0.03)', borderRadius: '15px', border: '1px solid rgba(255,255,255,0.1)'}}>
+                                                        <div style={{fontSize: '1.5rem', background: 'rgba(130, 71, 229, 0.2)', padding: '10px', borderRadius: '10px', color: '#8247e5'}}>💜</div>
+                                                        <div>
+                                                            <strong style={{color: '#fff', fontSize: '1.1rem'}}>Polygon (PoS)</strong>
+                                                            <p style={{margin: '5px 0 0 0', fontSize: '0.9rem', opacity: 0.6}}>La red blockchain principal sobre la cual corre el token COPW y se liquidan operaciones con bajas comisiones y alta escalabilidad.</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'rgba(0, 162, 255, 0.03)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(0, 162, 255, 0.1)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>🌐</span> 4. Funcionamiento de la Blockchain y COPW
+                                                </h2>
+                                                
+                                                <div style={{display: 'grid', gap: '25px'}}>
+                                                    <div>
+                                                        <strong style={{color: 'var(--wenia-neon)', fontSize: '1.2rem', display: 'block', marginBottom: '8px'}}>Red Principal: Polygon</strong>
+                                                        <p style={{margin: 0, opacity: 0.8, lineHeight: 1.6}}>Infraestructura basada en <strong>Polígono</strong> para garantizar rapidez y eficiencia en cada transacción.</p>
+                                                    </div>
+
+                                                    <div style={{background: 'rgba(255,255,255,0.02)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{color: '#fff', fontSize: '1.1rem', display: 'block', marginBottom: '10px'}}>Respaldo de COPW</strong>
+                                                        <p style={{margin: 0, opacity: 0.7, lineHeight: 1.6}}>
+                                                            El COPW está respaldado por <strong>depósitos en efectivo y equivalentes de efectivo</strong> mantenidos en cuentas de reserva, asegurando que cada token emitido tenga un peso real detrás.
+                                                        </p>
+                                                    </div>
+
+                                                    <div style={{background: 'rgba(255,255,255,0.02)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{color: '#fff', fontSize: '1.1rem', display: 'block', marginBottom: '10px'}}>Interoperabilidad</strong>
+                                                        <p style={{margin: 0, opacity: 0.7, lineHeight: 1.6}}>
+                                                            Al ser un token <strong>ERC-20 (en Polygon)</strong>, tiene potencial de interactuar con el ecosistema DeFi, aunque actualmente Wenia mantiene un control centralizado para cumplir con estrictas normas antilavado (AML).
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.03))', padding: '40px', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.05)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>✅</span> 5. Requisitos y Usuarios Objetivo
+                                                </h2>
+                                                <p style={{fontSize: '1.1rem', opacity: 0.7, marginBottom: '30px'}}>
+                                                    Wenia está dirigida inicialmente a personas naturales que cumplan con los siguientes criterios:
+                                                </p>
+
+                                                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px'}}>
+                                                    {[
+                                                        {t: 'Edad', d: 'Mayores de 18 años'},
+                                                        {t: 'Residencia', d: 'Residir en Colombia'},
+                                                        {t: 'Identidad', d: 'Documento colombiano válido'},
+                                                        {t: 'Banca', d: 'Cuenta activa en Bancolombia'},
+                                                        {t: 'Compliance', d: 'Proceso KYC / AML Superado'}
+                                                    ].map((req, i) => (
+                                                        <div key={i} style={{padding: '20px', background: 'rgba(0, 255, 157, 0.05)', borderRadius: '20px', border: '1px solid rgba(0, 255, 157, 0.1)', textAlign: 'center'}}>
+                                                            <div style={{fontSize: '0.7rem', opacity: 0.5, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '5px'}}>{req.t}</div>
+                                                            <div style={{fontWeight: 700, color: '#00ff9d', fontSize: '1rem'}}>{req.d}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+
+                                                <div style={{marginTop: '30px', padding: '20px', background: 'rgba(255,255,255,0.02)', borderRadius: '15px', border: '1px solid rgba(255,255,255,0.05)', fontSize: '0.95rem', opacity: 0.6, fontStyle: 'italic', textAlign: 'center'}}>
+                                                    * La cuenta de Bancolombia es indispensable para el fondeo inicial y retiros.
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'rgba(255, 165, 0, 0.03)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(255, 165, 0, 0.1)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>⚠️</span> 6. Limitaciones Actuales
+                                                </h2>
+                                                
+                                                <div style={{display: 'grid', gap: '20px'}}>
+                                                    <div style={{display: 'flex', gap: '15px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '15px'}}>
+                                                        <strong style={{color: 'orange', minWidth: '120px'}}>Geográfica:</strong>
+                                                        <span style={{opacity: 0.8}}>Solo disponible para residentes en Colombia.</span>
+                                                    </div>
+
+                                                    <div style={{display: 'flex', gap: '15px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '15px'}}>
+                                                        <strong style={{color: 'orange', minWidth: '120px'}}>Activos:</strong>
+                                                        <span style={{opacity: 0.8}}>Portafolio curado y limitado (no es para "shitcoiners" o trading de alta frecuencia de miles de activos).</span>
+                                                    </div>
+
+                                                    <div style={{display: 'flex', gap: '15px', padding: '15px', background: 'rgba(255,255,255,0.02)', borderRadius: '15px'}}>
+                                                        <strong style={{color: 'orange', minWidth: '120px'}}>Regulación:</strong>
+                                                        <span style={{opacity: 0.8}}>Al ser regulado, la privacidad no es similar a la de un DEX; todas las transacciones son reportables a la DIAN.</span>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'rgba(255,255,255,0.02)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.05)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2.2rem', color: '#fff', marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.5rem'}}>📊</span> 7. Posicionamiento frente a Binance
+                                                </h2>
+
+                                                <div className="cyber-table-container" style={{overflowX: 'auto'}}>
+                                                    <table className="cyber-table" style={{width: '100%', borderCollapse: 'collapse', fontSize: '1rem'}}>
+                                                        <thead>
+                                                            <tr style={{background: 'rgba(0, 242, 255, 0.05)', textAlign: 'left'}}>
+                                                                <th style={{padding: '20px', color: 'var(--primary-neon)', borderBottom: '2px solid rgba(0, 242, 255, 0.2)'}}>Importancia</th>
+                                                                <th style={{padding: '20px', color: 'var(--wenia-neon)', borderBottom: '2px solid rgba(0, 242, 255, 0.2)'}}>Wenia</th>
+                                                                <th style={{padding: '20px', color: '#ff9d00', borderBottom: '2px solid rgba(255, 157, 0, 0.2)'}}>Binance (Colombia)</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {[
+                                                                {i: 'Regulación', w: 'Registrada como PSAV (Bermuda/Col)', b: 'Zona Gris (Sin registro PSAV)'},
+                                                                {i: 'Respaldo', w: 'Grupo Bancolombia', b: 'Binance Global'},
+                                                                {i: 'Fondeo', w: 'Directo desde Bancolombia', b: 'P2P (Persona a Persona)'},
+                                                                {i: 'Informe de DIAN', w: 'Automático / Transparente', b: 'Por solicitud / Datos limitados'},
+                                                                {i: 'Token Local', w: 'COPW (Auditado)', b: 'Ninguno (COP solo vía P2P)'}
+                                                            ].map((row, idx) => (
+                                                                <tr key={idx} style={{borderBottom: '1px solid rgba(255,255,255,0.05)', transition: 'background 0.3s'}}>
+                                                                    <td style={{padding: '20px', fontWeight: 700, color: '#fff'}}>{row.i}</td>
+                                                                    <td style={{padding: '20px', opacity: 0.8}}>{row.w}</td>
+                                                                    <td style={{padding: '20px', opacity: 0.8}}>{row.b}</td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </section>
+
+                                            <section style={{background: 'rgba(0, 255, 157, 0.03)', padding: '40px', borderRadius: '30px', border: '1px solid rgba(0, 255, 157, 0.1)', marginBottom: '40px'}}>
+                                                <h2 style={{fontSize: '2rem', color: '#fff', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                                    <span style={{fontSize: '2.2rem'}}>💸</span> 8. Estructura de Costos y Comisiones
+                                                </h2>
+                                                
+                                                <div style={{display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '30px'}}>
+                                                    {/* 8.1 Carga y Retiro */}
+                                                    <div style={{background: 'rgba(255,255,255,0.02)', padding: '30px', borderRadius: '25px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                        <h3 style={{color: '#00ff9d', fontSize: '1.3rem', marginBottom: '20px'}}>8.1. Carga y Retiro de Fondos</h3>
+                                                        <div style={{display: 'grid', gap: '15px'}}>
+                                                            <div style={{display: 'flex', justifyContent: 'space-between', padding: '15px', background: 'rgba(0, 255, 157, 0.05)', borderRadius: '15px', border: '1px solid rgba(0, 255, 157, 0.1)'}}>
+                                                                <span style={{opacity: 0.7}}>Fondeo Bancolombia</span>
+                                                                <strong style={{color: '#00ff9d'}}>$0 COP</strong>
+                                                            </div>
+                                                            <div style={{display: 'flex', justifyContent: 'space-between', padding: '15px', background: 'rgba(0, 255, 157, 0.05)', borderRadius: '15px', border: '1px solid rgba(0, 255, 157, 0.1)'}}>
+                                                                <span style={{opacity: 0.7}}>Retiro Bancolombia</span>
+                                                                <strong style={{color: '#00ff9d'}}>$0 COP</strong>
+                                                            </div>
+                                                        </div>
+                                                        <p style={{marginTop: '20px', fontSize: '0.9rem', opacity: 0.5, fontStyle: 'italic', lineHeight: 1.5}}>
+                                                            Nota: Esta es la mayor ventaja competitiva de Wenia al eliminar costos de transferencia bancaria.
+                                                        </p>
+                                                    </div>
+
+                                                    {/* 8.2 Conversión */}
+                                                    <div style={{background: 'rgba(255,255,255,0.02)', padding: '30px', borderRadius: '25px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                        <h3 style={{color: '#fff', fontSize: '1.3rem', marginBottom: '20px'}}>8.2. Conversión de Activos</h3>
+                                                        <p style={{fontSize: '0.95rem', opacity: 0.7, marginBottom: '20px'}}>Comisión por servicio incluida en la tasa:</p>
+                                                        
+                                                        <div style={{display: 'grid', gap: '12px'}}>
+                                                            <div style={{padding: '15px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', display: 'flex', justifyContent: 'space-between'}}>
+                                                                <span>BTC, ETH, SOL</span>
+                                                                <span style={{fontWeight: 700, color: 'var(--primary-neon)'}}>~1.5%</span>
+                                                            </div>
+                                                            <div style={{padding: '15px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', display: 'flex', justifyContent: 'space-between'}}>
+                                                                <span>Stablecoins (USDC)</span>
+                                                                <span style={{fontWeight: 700, color: 'var(--primary-neon)'}}>~1.0%</span>
+                                                            </div>
+                                                            <div style={{padding: '15px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', display: 'flex', justifyContent: 'space-between'}}>
+                                                                <span>Rango General</span>
+                                                                <span style={{fontWeight: 700, opacity: 0.5}}>1.5% - 2.0%</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* 8.3 Envío y Recepción */}
+                                                <div style={{marginTop: '30px', background: 'rgba(255,255,255,0.02)', padding: '30px', borderRadius: '25px', border: '1px solid rgba(255,255,255,0.05)'}}>
+                                                    <h3 style={{color: '#fff', fontSize: '1.3rem', marginBottom: '20px'}}>8.3. Envío y Recepción (Red Blockchain)</h3>
+                                                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px'}}>
+                                                        <div style={{padding: '20px', background: 'rgba(0, 242, 255, 0.03)', borderRadius: '15px'}}>
+                                                            <strong style={{color: 'var(--primary-neon)', display: 'block', marginBottom: '5px'}}>Recibir Cripto</strong>
+                                                            <p style={{margin: 0, opacity: 0.8, fontSize: '0.95rem'}}>Gratis (sujeto a validación de red).</p>
+                                                        </div>
+                                                        <div style={{padding: '20px', background: 'rgba(0, 242, 255, 0.03)', borderRadius: '15px'}}>
+                                                            <strong style={{color: 'var(--primary-neon)', display: 'block', marginBottom: '5px'}}>Enviar Cripto</strong>
+                                                            <p style={{margin: 0, opacity: 0.8, fontSize: '0.95rem'}}>Tarifa de red (Gas) + Comisión de manejo Wenia (Variable según congestión).</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Notas Finales */}
+                                                <div style={{marginTop: '30px', display: 'grid', gap: '15px'}}>
+                                                    <div style={{padding: '20px', background: 'rgba(0, 255, 157, 0.05)', borderRadius: '15px', borderLeft: '5px solid #00ff9d', fontSize: '0.95rem'}}>
+                                                        <span style={{fontWeight: 700, color: '#00ff9d', marginRight: '10px'}}>📌 NOTA:</span>
+                                                        Wenia no cobra "cuota de manejo" mensual ni anual. El costo es puramente transaccional (Pago por uso).
+                                                    </div>
+                                                    <div style={{padding: '20px', background: 'rgba(0, 242, 255, 0.05)', borderRadius: '15px', borderLeft: '5px solid var(--primary-neon)', fontSize: '0.95rem'}}>
+                                                        <span style={{fontWeight: 700, color: 'var(--primary-neon)', marginRight: '10px'}}>⚖️ LEGAL:</span>
+                                                        Wenia no es una entidad financiera en Colombia por sí misma (es una entidad constituida en Bermuda), pero opera bajo el marco de Proveedor de Servicios de Activos Virtuales (PSAV) permitiendo la conexión legítima con el sistema bancario local.
+                                                    </div>
+                                                </div>
+                                            </section>
+                                        </div>
+
+                                        <div style={{marginTop: '40px', textAlign: 'center'}}>
+                                            <button className="nav-link" 
+                                                    style={{background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.1)', padding: '15px 40px', borderRadius: '15px', cursor: 'pointer'}}
+                                                    onClick={() => setTab('KPI')}>
+                                                ← VOLVER AL PANEL DE INTELIGENCIA
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === 'TAX' && (
+                                <div style={{animation: 'fadeIn 0.6s ease'}}>
+                                    <TaxSimulator />
+                                    
+                                    <div className="glass-panel" style={{marginTop:'40px'}}>
+                                        <h2 style={{fontSize:'2.2rem', marginBottom:'30px', borderBottom:'1px solid rgba(255,255,255,0.1)', paddingBottom:'15px'}}>
+                                            Reporte: Análisis Financiero y Tributario
+                                        </h2>
+
+                                        <h3 style={{fontSize:'1.5rem', color:'var(--primary-neon)', marginBottom:'20px'}}>1. Comparativa de Rentabilidad Post-Impuestos</h3>
+                                        <table className="cyber-table" style={{marginBottom:'40px', fontSize:'0.85rem'}}>
+                                            <thead>
+                                                <tr>
+                                                    <th>Escenario</th>
+                                                    <th>Plataforma</th>
+                                                    <th>Utilidad Bruta</th>
+                                                    <th>Impuesto (Est.)</th>
+                                                    <th>Utilidad Neta</th>
+                                                    <th>Rentabilidad</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td rowSpan="2"><strong>Corto Plazo (&lt; 2 años)</strong></td>
+                                                    <td>Binance</td><td>$77.6M</td><td>$4.4M</td><td style={{fontWeight:800}}>$73.2M</td><td style={{color:'#00ff9d'}}>36.6%</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Wenia</td><td>$72.5M</td><td>$3.2M</td><td style={{fontWeight:800}}>$69.3M</td><td style={{color:'#00ff9d'}}>34.6%</td>
+                                                </tr>
+                                                <tr style={{borderTop:'2px solid rgba(255,255,255,0.1)'}}>
+                                                    <td rowSpan="2"><strong>Largo Plazo (&gt; 2 años)</strong></td>
+                                                    <td>Binance</td><td>$77.6M</td><td>$11.6M</td><td style={{fontWeight:800}}>$66.0M</td><td style={{color:'#00ff9d'}}>33.0%</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Wenia</td><td>$72.8M</td><td>$10.9M</td><td style={{fontWeight:800}}>$61.9M</td><td style={{color:'#00ff9d'}}>30.9%</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+
+                                        <h3 style={{fontSize:'1.5rem', color:'var(--primary-neon)', marginBottom:'20px'}}>2. El Riesgo de Certificación (El "Costo Oculto")</h3>
+                                        <p style={{opacity:0.8, lineHeight:1.8, marginBottom:'40px', fontSize:'1.1rem'}}>
+                                            Este es el punto donde <strong style={{color:'var(--wenia-neon)'}}>Wenia</strong> recupera su valor profesional frente a Binance. No se trata solo de la comisión de entrada, sino de la capacidad de defender tu capital ante una fiscalización.
+                                        </p>
+
+                                        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'30px'}}>
+                                            <div style={{background:'rgba(0, 162, 255, 0.03)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(0, 162, 255, 0.1)'}}>
+                                                <h3 style={{color:'var(--wenia-neon)', marginBottom:'20px'}}>Wenia (Regulado PSAV)</h3>
+                                                <div style={{display:'grid', gap:'20px'}}>
+                                                    <div>
+                                                        <strong style={{display:'block', fontSize:'0.7rem', opacity:0.5, letterSpacing:'1px'}}>COSTO DE ADQUISICIÓN CERTIFICADO</strong>
+                                                        <p style={{margin:0, fontSize:'1.05rem'}}>Wenia emite un certificado oficial que la DIAN acepta como costo fiscal (<span style={{color:'#fff'}}>$203M</span>).</p>
+                                                    </div>
+                                                    <div>
+                                                        <strong style={{display:'block', fontSize:'0.7rem', opacity:0.5, letterSpacing:'1px'}}>RIESGO DE AUDITORÍA</strong>
+                                                        <p style={{margin:0, fontSize:'1.05rem', color:'#00ff9d'}}>Mínimo. La información exógena ya está en poder de la DIAN.</p>
+                                                    </div>
+                                                    <div>
+                                                        <strong style={{display:'block', fontSize:'0.7rem', opacity:0.5, letterSpacing:'1px'}}>BASE GRAVABLE</strong>
+                                                        <p style={{margin:0, fontSize:'1.05rem'}}>La utilidad real (<span style={{color:'#fff'}}>$77M</span>).</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div style={{background:'rgba(255, 77, 77, 0.03)', padding:'30px', borderRadius:'20px', border:'1px solid rgba(255, 77, 77, 0.1)'}}>
+                                                <h3 style={{color:'var(--binance-neon)', marginBottom:'20px'}}>Binance (Zona Gris / P2P)</h3>
+                                                <div style={{display:'grid', gap:'20px'}}>
+                                                    <div>
+                                                        <strong style={{display:'block', fontSize:'0.7rem', opacity:0.5, letterSpacing:'1px'}}>COSTO DE ADQUISICIÓN</strong>
+                                                        <p style={{margin:0, fontSize:'1.05rem'}}>Al comprar vía P2P, no hay factura oficial. El costo fiscal puede ser desconocido por la DIAN.</p>
+                                                    </div>
+                                                    <div>
+                                                        <strong style={{display:'block', fontSize:'0.7rem', opacity:0.5, letterSpacing:'1px'}}>PEOR ESCENARIO (AUDITORÍA)</strong>
+                                                        <p style={{margin:0, fontSize:'1.05rem', color:'var(--binance-neon)'}}>La base gravable ya no sería la utilidad, sino los <span style={{color:'#fff'}}>$280M totales</span> de la venta.</p>
+                                                    </div>
+                                                    <div>
+                                                        <strong style={{display:'block', fontSize:'0.7rem', opacity:0.5, letterSpacing:'1px'}}>IMPACTO FINANCIERO</strong>
+                                                        <p style={{margin:0, fontSize:'1.05rem'}}>El impuesto podría saltar de $4.4M a <span style={{color:'#fff', fontWeight:800}}>más de $50M</span>.</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div style={{marginTop:'40px', padding:'35px', background:'rgba(255,255,255,0.02)', borderRadius:'25px', borderLeft:'5px solid var(--primary-neon)'}}>
+                                            <h3 style={{fontSize:'1.5rem', color: 'var(--primary-neon)', marginBottom:'20px'}}>3. Conclusión de la Fase 3</h3>
+                                            <p style={{lineHeight:1.8, opacity:0.8, fontSize:'1.1rem', marginBottom:'20px'}}>
+                                                Aunque Binance ofrece una rentabilidad neta superior (~2% más), <strong style={{color:'#fff'}}>Wenia es la opción recomendada para montos altos ($200M+)</strong> debido a la seguridad jurídica y la facilidad de bancarización de los beneficios. El costo del 2% adicional en comisiones actúa como un <strong style={{color:'var(--primary-neon)'}}>"seguro"</strong> ante una posible fiscalización de la DIAN que multiplicaría por 10 el pago de impuestos.
+                                            </p>
+                                            
+                                            <div style={{padding:'20px', background:'rgba(0, 242, 255, 0.05)', borderRadius:'15px', border:'1px solid rgba(0, 242, 255, 0.2)', fontSize:'0.9rem', color:'rgba(255,255,255,0.6)'}}>
+                                                <strong style={{color:'var(--primary-neon)'}}>[!NOTE]</strong> Los cálculos de Renta suponen que el estudiante no tiene otros ingresos gravables. En presencia de salarios u otros honorarios, la tarifa de renta podría superar el 15%, invirtiendo la preferencia hacia la Ganancia Ocasional.
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === 'MARKET' && (
+                                <div style={{animation: 'fadeIn 0.6s ease'}}>
+                                    <div className="glass-panel">
+                                        <h2 style={{fontSize:'2.5rem', color:'#fff', marginBottom:'15px'}}>Informe de Análisis Exploratorio de Datos (EDA): Wenia vs Binance</h2>
+                                        <p style={{opacity:0.7, lineHeight:1.8, marginBottom:'40px', fontSize:'1.05rem'}}>
+                                            Este informe detalla el comportamiento de los activos durante un período de 7 días, comparando el costo de adquisición de Bitcoin (BTC) en pesos colombianos (COP) a través de la plataforma regulada <strong style={{color:'var(--wenia-neon)'}}>Wenia</strong> frente a la plataforma global <strong style={{color:'var(--binance-neon)'}}>Binance</strong>.
+                                        </p>
+
+                                        <h3 style={{fontSize:'1.8rem', color:'#fff', marginBottom:'10px'}}>1. Gráficas de Tendencia y Comportamiento</h3>
+                                        
+                                        <div style={{marginBottom:'40px'}}>
+                                            <h4 style={{fontSize:'1.1rem', color:'var(--primary-neon)', marginBottom:'10px'}}>Tendencia de Precios (7 Días)</h4>
+                                            <p style={{fontSize:'0.9rem', opacity:0.6, marginBottom:'20px'}}>La gráfica muestra una valoración casi perfecta entre ambas plataformas, indicando que Wenia sigue de cerca el precio spot global, con un spread constante.</p>
+                                            
+                                            <div style={{width:'100%', height:'300px', position:'relative', marginBottom:'30px'}}>
+                                                <svg viewBox="0 0 800 300" style={{width:'100%', height:'100%', overflow:'visible'}}>
+                                                    <g style={{fontSize:'10px', fill:'rgba(255,255,255,0.3)', fontFamily:'JetBrains Mono'}}>
+                                                        <line x1="40" y1="50" x2="800" y2="50" stroke="rgba(255,255,255,0.05)" /> <text x="0" y="55">300M</text>
+                                                        <line x1="40" y1="120" x2="800" y2="120" stroke="rgba(255,255,255,0.05)" /> <text x="0" y="125">295M</text>
+                                                        <line x1="40" y1="190" x2="800" y2="190" stroke="rgba(255,255,255,0.05)" /> <text x="0" y="195">290M</text>
+                                                        <line x1="40" y1="260" x2="800" y2="260" stroke="rgba(255,255,255,0.1)" strokeWidth="2" /> <text x="0" y="265">285M</text>
+                                                    </g>
+                                                    <g style={{fontSize:'10px', fill:'rgba(255,255,255,0.3)', fontFamily:'JetBrains Mono'}}>
+                                                        <text x="40" y="290">Apr 10</text><text x="166" y="290">Apr 11</text>
+                                                        <text x="292" y="290">Apr 12</text><text x="418" y="290">Apr 13</text>
+                                                        <text x="544" y="290">Apr 14</text><text x="670" y="290">Apr 15</text>
+                                                        <text x="796" y="290">Apr 16</text>
+                                                    </g>
+                                                    <defs>
+                                                        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                                                            <feGaussianBlur stdDeviation="3" result="blur" />
+                                                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                                                        </filter>
+                                                    </defs>
+                                                    <path d="M40,190 C150,180 200,200 292,260 C350,280 400,120 418,100 C450,80 500,120 544,125 C600,130 700,70 796,100" 
+                                                          fill="none" stroke="var(--wenia-neon)" strokeWidth="4" filter="url(#glow)" />
+                                                    <path d="M40,210 C150,200 200,220 292,280 C350,300 400,140 418,120 C450,100 500,140 544,145 C600,150 700,90 796,120" 
+                                                          fill="none" stroke="var(--binance-neon)" strokeWidth="4" opacity="0.8" filter="url(#glow)" />
+                                                </svg>
+                                            </div>
+
+                                            <h4 style={{fontSize:'1.1rem', color:'var(--primary-neon)', marginBottom:'10px'}}>Distribución del Spread (%)</h4>
+                                            <p style={{fontSize:'0.9rem', opacity:0.6}}>Se observa que el diferencial de costo se mantiene estático en el modelo simulado, reflejando las comisiones fijas de Wenia frente a un mercado P2P estable.</p>
+                                        </div>
+
+                                        <h3 style={{fontSize:'1.8rem', color:'#fff', marginBottom:'20px'}}>2. Hallazgos Clave</h3>
+                                        <table className="cyber-table" style={{fontSize:'0.85rem'}}>
+                                            <thead>
+                                                <tr><th>Métrica</th><th style={{textAlign:'center'}}>Valor</th><th>Observación</th></tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td><strong>Precio Medio Binance</strong></td>
+                                                    <td style={{textAlign:'center', fontFamily:'JetBrains Mono'}}>$292.626.800</td>
+                                                    <td style={{opacity:0.6}}>Spot * tasa P2P.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Precio Medio Wenia</strong></td>
+                                                    <td style={{textAlign:'center', fontFamily:'JetBrains Mono', color: 'var(--wenia-neon)'}}>$294.777.400</td>
+                                                    <td style={{opacity:0.6}}>TRM + Comisión (%).</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Spread Promedio</strong></td>
+                                                    <td style={{textAlign:'center', color: 'var(--binance-neon)', fontWeight:800}}>0,73%</td>
+                                                    <td style={{opacity:0.6}}>Diferencia inicial a favor de Binance.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td><strong>Correlación</strong></td>
+                                                    <td style={{textAlign:'center', fontWeight:800, color: '#00ff9d'}}>0,99</td>
+                                                    <td style={{opacity:0.6}}>Reacción inmediata global.</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div className="glass-panel">
+                                        <h3 style={{fontSize:'2rem', color:'#fff', marginBottom:'30px'}}>3. Conclusiones del EDA</h3>
+                                        <div style={{display:'grid', gap:'25px'}}>
+                                            <div style={{display:'flex', gap:'15px'}}>
+                                                <span style={{color:'var(--primary-neon)', fontWeight:800}}>•</span>
+                                                <p style={{margin:0, lineHeight:1.7}}><strong>Competitividad de Wenia:</strong> A pesar de ser una plataforma regulada con costos de cumplimiento, el spread de 0.73% es notable bajo. Esto sugiere que Wenia es una alternativa viable para usuarios que buscan seguridad sin sacrificar excesivamente el precio de entrada.</p>
+                                            </div>
+                                            <div style={{display:'flex', gap:'15px'}}>
+                                                <span style={{color:'var(--primary-neon)', fontWeight:800}}>•</span>
+                                                <p style={{margin:0, lineHeight:1.7}}><strong>Ventaja de Binance:</strong> Binance sigue siendo el líder en costo bruto (el más barato), gracias a la eficiencia del mercado P2P y la ausencia de comisiones de intermediación bancaria directa en el spread.</p>
+                                            </div>
+                                            <div style={{display:'flex', gap:'15px'}}>
+                                                <span style={{color:'var(--primary-neon)', fontWeight:800}}>•</span>
+                                                <p style={{margin:0, lineHeight:1.7}}><strong>Estabilidad:</strong> El spread no presenta variaciones bruscas, lo que permite a los inversores planificar sus compras con previsibilidad en ambas plataformas.</p>
+                                            </div>
+                                            <div style={{display:'flex', gap:'15px'}}>
+                                                <span style={{color:'var(--primary-neon)', fontWeight:800}}>•</span>
+                                                <p style={{margin:0, lineHeight:1.7}}><strong>Barrera de Entrada:</strong> El costo real en Binance depende de la oferta P2P, que puede variar por hora, mientras que Wenia ofrece una estructura de costos más predecible basada en porcentajes fijos sobre el spot.</p>
+                                            </div>
+                                        </div>
+
+                                        <div style={{marginTop:'40px', padding:'25px', background:'rgba(0, 242, 255, 0.05)', borderRadius:'15px', borderLeft:'5px solid var(--primary-neon)', fontSize:'0.95rem'}}>
+                                            <strong style={{color:'var(--primary-neon)'}}>[!IMPORTANT]</strong> Este análisis se basa en el costo de <strong style={{color:'#fff'}}>adquisición</strong>. En las siguientes fases analizamos si este "ahorro" del 0.73% compensa el riesgo tributario y legal de operar fuera del sistema PSAV.
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === 'WEB3' && (
+                                <div style={{animation: 'fadeIn 0.6s ease'}}>
+                                    <div className="glass-panel" style={{padding: '60px'}}>
+                                        <div style={{marginBottom: '50px'}}>
+                                            <h1 style={{fontSize: '3.5rem', fontWeight: 800, marginBottom: '10px', color: '#fff'}}>
+                                                Infraestructura de contratos inteligentes
+                                            </h1>
+                                            <p style={{fontSize: '1.2rem', opacity: 0.5, letterSpacing: '1px', textTransform: 'uppercase'}}>
+                                                Arquitectura de Cumplimiento On-Chain
+                                            </p>
+                                        </div>
+
+                                        <div style={{borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '40px'}}>
+                                            <p style={{fontSize: '1rem', opacity: 0.7, marginBottom: '30px'}}>
+                                                Selecciona un módulo para inspeccionar su lógica técnica:
+                                            </p>
+                                            
+                                            <Web3SubTabs />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === 'LEGAL' && (
+                                <div style={{animation: 'fadeIn 0.6s ease'}}>
+                                    <div className="glass-panel" style={{padding: '60px'}}>
+                                        {/* Header de la Sección */}
+                                        <div style={{marginBottom: '60px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '30px'}}>
+                                            <h1 style={{fontSize: '3rem', fontWeight: 800, marginBottom: '15px', color: '#fff'}}>
+                                                Marco Regulatorio y Cumplimiento
+                                            </h1>
+                                            <p style={{fontSize: '1.2rem', opacity: 0.6, maxWidth: '900px', lineHeight: 1.8}}>
+                                                Análisis detallado de la infraestructura legal de los criptoactivos en Colombia y el rol de fiscalización de la DIAN bajo los nuevos estándares 2025.
+                                            </p>
+                                        </div>
+
+                                        {/* Bloques de Regulación a Ancho Completo */}
+                                        <div style={{display:'grid', gap:'50px', marginBottom: '80px'}}>
+                                            <section>
+                                                <h2 style={{fontSize:'1.8rem', color:'var(--primary-neon)', marginBottom:'25px', display:'flex', alignItems:'center', gap:'15px'}}>
+                                                    <span style={{background:'var(--primary-neon)', color:'#000', padding:'5px 12px', borderRadius:'8px', fontSize:'1rem'}}>01</span>
+                                                    Decreto 1297 de 2023: El Registro PSAV
+                                                </h2>
+                                                <p style={{fontSize:'1.1rem', opacity:0.8, lineHeight:1.8, marginBottom:'25px', maxWidth:'1000px'}}>
+                                                    Este decreto representa el pilar fundamental para la profesionalización del ecosistema cripto en el país, definiendo las reglas de juego para la interacción entre activos digitales y la banca tradicional.
+                                                </p>
+                                                <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'30px'}}>
+                                                    <div style={{padding:'25px', background:'rgba(255,255,255,0.03)', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{display:'block', marginBottom:'10px', color:'var(--primary-neon)'}}>DEFINICIÓN PSAV</strong>
+                                                        <p style={{margin:0, fontSize:'0.9rem', opacity:0.6}}>Establece los requisitos operativos y de capital para los Proveedores de Servicios de Activos Virtuales.</p>
+                                                    </div>
+                                                    <div style={{padding:'25px', background:'rgba(255,255,255,0.03)', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{display:'block', marginBottom:'10px', color:'var(--primary-neon)'}}>ESTÁNDAR SARLAFT</strong>
+                                                        <p style={{margin:0, fontSize:'0.9rem', opacity:0.6}}>Exigencia de sistemas de administración de riesgo de lavado de activos de nivel bancario.</p>
+                                                    </div>
+                                                    <div style={{padding:'25px', background:'rgba(255,255,255,0.03)', borderRadius:'20px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{display:'block', marginBottom:'10px', color:'var(--primary-neon)'}}>INTEROPERABILIDAD</strong>
+                                                        <p style={{margin:0, fontSize:'0.9rem', opacity:0.6}}>Facilita la conexión directa con entidades como Bancolombia, eliminando bloqueos de cuentas.</p>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <section>
+                                                <h2 style={{fontSize:'1.8rem', color:'var(--primary-neon)', marginBottom:'25px', display:'flex', alignItems:'center', gap:'15px'}}>
+                                                    <span style={{background:'var(--primary-neon)', color:'#000', padding:'5px 12px', borderRadius:'8px', fontSize:'1rem'}}>02</span>
+                                                    Resolución DIAN 000240 de 2025
+                                                </h2>
+                                                <div style={{display:'grid', gridTemplateColumns:'1.5fr 1fr', gap:'40px', alignItems:'center'}}>
+                                                    <div>
+                                                        <p style={{fontSize:'1.1rem', opacity:0.8, lineHeight:1.8, marginBottom:'20px'}}>
+                                                            La DIAN ha implementado un sistema de fiscalización de alta precisión. A partir del año fiscal actual, la omisión de activos digitales conlleva sanciones severas, pero la plataforma regulada simplifica este proceso.
+                                                        </p>
+                                                        <ul style={{display:'grid', gap:'15px', opacity:0.7, fontSize:'1rem'}}>
+                                                            <li>• Reporte automático de información exógena sobre cada swap y retiro.</li>
+                                                            <li>• Generación de certificados de costo de adquisición vinculados a tu identidad fiscal.</li>
+                                                            <li>• Eliminación de la opacidad transaccional característica del mercado P2P.</li>
+                                                        </ul>
+                                                    </div>
+                                                    <div style={{padding:'30px', background:'rgba(0, 242, 255, 0.05)', borderRadius:'25px', border:'1px solid rgba(0, 242, 255, 0.2)'}}>
+                                                        <h4 style={{marginBottom:'15px', color:'#fff'}}>Seguridad Jurídica</h4>
+                                                        <p style={{fontSize:'0.9rem', opacity:0.6, margin:0}}>Al operar en Wenia, cuentas con pruebas inmutables ante cualquier requerimiento de la DIAN, algo que en Binance es prácticamente imposible de probar fehacientemente.</p>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <section>
+                                                <h2 style={{fontSize:'1.8rem', color:'var(--primary-neon)', marginBottom:'25px', display:'flex', alignItems:'center', gap:'15px'}}>
+                                                    <span style={{background:'var(--primary-neon)', color:'#000', padding:'5px 12px', borderRadius:'8px', fontSize:'1rem'}}>03</span>
+                                                    Régimen Tributario: Estatuto Tributario
+                                                </h2>
+                                                <div style={{padding:'35px', background:'rgba(255,255,255,0.02)', borderRadius:'25px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                    <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+                                                        <div style={{maxWidth:'600px'}}>
+                                                            <h3 style={{color:'#fff', marginBottom:'15px'}}>Ganancia Ocasional (Art. 300 ET)</h3>
+                                                            <p style={{opacity:0.6, lineHeight:1.7}}>Para holders que mantienen sus activos por un periodo superior a 2 años, la tarifa es del 15%. Este es el escenario óptimo para inversores institucionales.</p>
+                                                        </div>
+                                                        <div style={{textAlign:'right'}}>
+                                                            <div style={{fontSize:'3rem', fontWeight:800, color:'var(--primary-neon)'}}>15%</div>
+                                                            <div style={{fontSize:'0.7rem', opacity:0.5, letterSpacing:'2px'}}>TARIFA FIJA (ART 300)</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </section>
+                                        </div>
+
+                                        {/* Tabla Comparativa a ANCHO COMPLETO */}
+                                        <section style={{marginBottom:'80px'}}>
+                                            <h2 style={{fontSize:'2.2rem', color:'#fff', marginBottom:'35px', textAlign:'center'}}>4. Comparativa de Cumplimiento Institucional</h2>
+                                            <table className="cyber-table" style={{width:'100%', fontSize:'1rem'}}>
+                                                <thead style={{background:'rgba(255,255,255,0.03)'}}>
+                                                    <tr>
+                                                        <th style={{padding:'25px'}}>ASPECTO CRÍTICO</th>
+                                                        <th style={{padding:'25px'}}>REGULACIÓN PSAV (WENIA)</th>
+                                                        <th style={{padding:'25px'}}>ZONA GRIS (BINANCE)</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr>
+                                                        <td style={{padding:'25px'}}><strong>Certificación de Costo</strong></td>
+                                                        <td style={{padding:'25px', color:'#00ff9d'}}>Oficial (Válida ante DIAN)</td>
+                                                        <td style={{padding:'25px', opacity:0.5}}>Informal (Capturas P2P / Capturas de Chat)</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td style={{padding:'25px'}}><strong>Riesgo de Bloqueo Bancario</strong></td>
+                                                        <td style={{padding:'25px', color:'#00ff9d'}}>Mínimo (Fondeo bancario directo)</td>
+                                                        <td style={{padding:'25px', color:'var(--binance-neon)'}}>Alto (Transacciones con terceros desconocidos)</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td style={{padding:'25px'}}><strong>Cumplimiento Tributario</strong></td>
+                                                        <td style={{padding:'25px', color:'#00ff9d'}}>Simplificado (Información Exógena lista)</td>
+                                                        <td style={{padding:'25px', opacity:0.5}}>Complejo (Rastreo manual de cientos de órdenes)</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td style={{padding:'25px'}}><strong>Protección al Consumidor</strong></td>
+                                                        <td style={{padding:'25px', color:'#00ff9d'}}>Bajo estándares SFC / Bermuda</td>
+                                                        <td style={{padding:'25px', opacity:0.5}}>Términos y condiciones globales no locales</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+
+                                            <div style={{marginTop:'40px', padding:'30px', background:'rgba(255, 77, 77, 0.05)', borderRadius:'20px', borderLeft:'8px solid var(--binance-neon)'}}>
+                                                <p style={{margin:0, fontSize:'1.1rem', lineHeight:1.7}}>
+                                                    <strong style={{color:'var(--binance-neon)'}}>[!IMPORTANT]</strong> El "ahorro" inicial en comisiones de Binance suele ser neutralizado por el costo de una asesoría contable compleja o multas de la DIAN por no poder demostrar el costo de adquisición de forma fehaciente ante una auditoría.
+                                                </p>
+                                            </div>
+                                        </section>
+
+                                        {/* Footer Secciones de Apoyo */}
+                                        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'40px'}}>
+                                            <div style={{background:'rgba(255,255,255,0.02)', padding:'40px', borderRadius:'30px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                <h3 style={{fontSize:'1.5rem', color:'#fff', marginBottom:'20px'}}>Legal Disclaimer</h3>
+                                                <p style={{fontSize:'0.95rem', opacity:0.6, lineHeight:1.8}}>
+                                                    La información presentada en este Dashboard tiene fines informativos. Los cálculos del Simulador se basan en la normativa fiscal vigente 2025. Se recomienda consultar con un contador público antes de realizar declaraciones oficiales.
+                                                </p>
+                                            </div>
+                                            <div style={{background:'rgba(255,255,255,0.02)', padding:'40px', borderRadius:'30px', border:'1px solid rgba(255,255,255,0.05)'}}>
+                                                <h3 style={{fontSize:'1.8rem', color:'#fff', marginBottom:'30px'}}>Preguntas Frecuentes (FAQ)</h3>
+                                                <div style={{display:'grid', gap:'25px'}}>
+                                                    <div style={{paddingBottom:'20px', borderBottom:'1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{color:'var(--primary-neon)', display:'block', marginBottom:'8px'}}>¿Wenia reporta mis movimientos a la DIAN?</strong>
+                                                        <p style={{fontSize:'0.9rem', opacity:0.6, margin:0, lineHeight:1.6}}>Sí. Como PSAV regulado, Wenia genera reportes de información exógena. Esto es una ventaja competitiva, ya que te entrega certificados oficiales de costo que simplifican tu declaración de renta y evitan multas por inexactitud.</p>
+                                                    </div>
+                                                    <div style={{paddingBottom:'20px', borderBottom:'1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{color:'var(--primary-neon)', display:'block', marginBottom:'8px'}}>¿Es el COPW una moneda de curso legal?</strong>
+                                                        <p style={{fontSize:'0.9rem', opacity:0.6, margin:0, lineHeight:1.6}}>No. El COPW es un activo digital estable (stablecoin) con paridad 1:1 con el peso colombiano. Aunque no es efectivo físico, es un activo financiero auditable respaldado por depósitos reales en el sistema bancario.</p>
+                                                    </div>
+                                                    <div style={{paddingBottom:'20px', borderBottom:'1px solid rgba(255,255,255,0.05)'}}>
+                                                        <strong style={{color:'var(--primary-neon)', display:'block', marginBottom:'8px'}}>¿Puedo retirar mis ganancias a cualquier banco?</strong>
+                                                        <p style={{fontSize:'0.9rem', opacity:0.6, margin:0, lineHeight:1.6}}>El ecosistema está optimizado para <strong>Bancolombia</strong>. Los retiros a otras entidades pueden estar sujetos a tiempos de ACH y verificaciones de seguridad adicionales, mientras que con Bancolombia la interoperabilidad es nativa y segura.</p>
+                                                    </div>
+                                                    <div>
+                                                        <strong style={{color:'var(--primary-neon)', display:'block', marginBottom:'8px'}}>¿Por qué Binance parece más barato que Wenia?</strong>
+                                                        <p style={{fontSize:'0.9rem', opacity:0.6, margin:0, lineHeight:1.6}}>Binance ofrece spreads menores en su mercado P2P informal, pero ignora el "costo del riesgo". El ahorro del 1-2% en comisiones se pierde rápidamente ante una fiscalización de la DIAN o un bloqueo preventivo de cuenta bancaria.</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </main>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<MainApp />);
+    </script>
+</body>
+</html>
